@@ -1,0 +1,277 @@
+{
+  "name": "AI Appointment Booking Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "408d8244-71f9-49f2-8665-efa4f5a0ec83",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1136,
+        -320
+      ],
+      "id": "28c12cc7-279d-4c4a-b123-0132e65da464",
+      "name": "Webhook",
+      "webhookId": "408d8244-71f9-49f2-8665-efa4f5a0ec83"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "755621d9-8055-4e20-a17b-6b11937c6997",
+              "name": "name",
+              "value": "={{$json.body.name}}",
+              "type": "string"
+            },
+            {
+              "id": "bede0535-0d4d-49cb-a3e2-442eea0ec372",
+              "name": "email",
+              "value": "={{$json.body.email}}",
+              "type": "string"
+            },
+            {
+              "id": "09121006-965d-42cd-b1b0-15debff7f619",
+              "name": "message",
+              "value": "={{$json.body.message}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -976,
+        -224
+      ],
+      "id": "0aa183fc-72f3-43d6-95db-c4999903655e",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -144,
+        -336
+      ],
+      "id": "d809d08a-d1d7-4a0f-a131-defb363c85e9",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{$json.message}}",
+        "options": {
+          "systemMessage": "You are an AI Appointment Booking Assistant.\n\nYour task is to extract meeting information from the user's request.\n\nReturn ONLY valid JSON.\n\nFormat:\n\n{\n  \"title\": \"\",\n  \"date\": \"\",\n  \"time\": \"\",\n  \"duration\": \"\"\n}\n\nRules:\n\n- title = meeting topic\n- date = meeting date\n- time = meeting start time\n- duration = meeting duration in minutes\n\nIf the user says \"tomorrow\", calculate the actual date.\n\nDo not write any explanation.\n\nReturn JSON only."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -768,
+        -416
+      ],
+      "id": "4b78b88b-420f-4ae5-86cb-e720cdd4d573",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -800,
+        -192
+      ],
+      "id": "9441a321-3495-4637-b4b3-c71169848c9d",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "U1TicEfjyQUzucFj",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "www.shivasharma79134.r@gmail.com",
+          "mode": "list",
+          "cachedResultName": "www.shivasharma79134.r@gmail.com"
+        },
+        "start": "2026-07-06T16:00:00",
+        "end": "2026-07-06T16:30:00",
+        "additionalFields": {
+          "conferenceDataUi": {
+            "conferenceDataValues": {
+              "conferenceSolution": "hangoutsMeet"
+            }
+          },
+          "description": "=Meeting regarding {{ $json.title }}",
+          "summary": "={{ $json.title }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        -336,
+        -160
+      ],
+      "id": "aa6681ee-71cb-4ff0-a1c7-7cd5c92ffd32",
+      "name": "Create an event",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "CBO2KnDXMYcFQDU8",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const ai = JSON.parse($('AI Agent').first().json.output);\n\nconst name = $('Edit Fields').first().json.name;\nconst email = $('Edit Fields').first().json.email;\n\nconst start = new Date(`${ai.date}T${ai.time}:00`);\nconst end = new Date(start.getTime() + Number(ai.duration) * 60000);\n\nreturn [{\n  json: {\n    title: ai.title,\n    date: ai.date,\n    time: ai.time,\n    duration: ai.duration,\n    start,\n    end,\n    name,\n    email\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -576,
+        -160
+      ],
+      "id": "c357a35f-0ef2-497c-80d1-6a4bf679b212",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Edit Fields').first().json.email }}",
+        "subject": "Appointment Confirmed",
+        "message": "=<div style=\"font-family:Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #ddd;border-radius:10px;overflow:hidden;\">\n\n<div style=\"background:#16a34a;padding:20px;text-align:center;color:white;\">\n<h2>✅ Appointment Confirmed</h2>\n</div>\n\n<div style=\"padding:25px;\">\n\n<p>Hi <b>{{ $('Edit Fields').first().json.name }}</b>,</p>\n\n<p>Your appointment has been successfully booked.</p>\n\n<table style=\"width:100%;border-collapse:collapse;\">\n\n<tr>\n<td style=\"padding:10px;\"><b>📅 Date</b></td>\n<td>{{ $('Code in JavaScript').first().json.date }}</td>\n</tr>\n\n<tr>\n<td style=\"padding:10px;\"><b>🕓 Time</b></td>\n<td>{{ $('Code in JavaScript').first().json.time }}</td>\n</tr>\n\n<tr>\n<td style=\"padding:10px;\"><b>⏱ Duration</b></td>\n<td>{{ $('Code in JavaScript').first().json.duration }} Minutes</td>\n</tr>\n\n<tr>\n<td style=\"padding:10px;\"><b>📌 Topic</b></td>\n<td>{{ $('Code in JavaScript').first().json.title }}</td>\n</tr>\n\n</table>\n\n<br>\n\n<div style=\"text-align:center;\">\n\n<a href=\"{{ $json.hangoutLink }}\"\nstyle=\"\nbackground:#2563eb;\ncolor:white;\npadding:14px 28px;\ntext-decoration:none;\nborder-radius:8px;\nfont-weight:bold;\ndisplay:inline-block;\n\">\n\n🎥 Join Google Meet\n\n</a>\n\n</div>\n\n<br>\n\n<p>\nIf the button doesn't work, use this link:\n</p>\n\n<p>\n\n{{ $json.hangoutLink }}\n\n</p>\n\n<hr>\n\n<p style=\"font-size:13px;color:#777;text-align:center;\">\n\nAI Appointment Booking System<br>\n\nBuilt by Shiva Sharma\n\n</p>\n\n</div>\n\n</div>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -336,
+        -336
+      ],
+      "id": "21be25f9-9a4a-49c9-ae6a-593641e8aefa",
+      "name": "Send a message",
+      "webhookId": "5fca1fba-d577-49eb-8e72-31737d5ed0ee",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "7GzEn6vGdebGct6q",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to Webhook": {
+      "main": [
+        []
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Create an event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an event": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "3d211d5c-a991-4f05-8885-39a62b9501bd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e36b7be5b3a8bf583d0e5da8b64960d123a9c1ebc1d993f76c42d35ab343f94d"
+  },
+  "nodeGroups": [],
+  "id": "ZVO4hVyXyR6yV01E",
+  "tags": []
+}
